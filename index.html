@@ -1,58 +1,53 @@
----
-layout: index-full
-description: the good site of life
----
-{% for post in paginator.posts %}
-    {% include article_index.html %}
-{% endfor %}
-
-{% if paginator.total_pages > 1 %}
-    <div class="pagination">
-        <!-- link to first page -->
-        {% if paginator.total_pages > 3 %}
-            {% if paginator.page == 1 %}
-                <span class="btn disabled"><i class="fa fa-angle-double-left"></i></span>
-            {% else %}
-                <a class="btn" href="{{ '/' | prepend: site.baseurl | replace: '//', '/' }}"><i class="fa fa-angle-double-left"></i></a>
-            {% endif %}
-        {% endif %}
-
-        <!-- previous link -->
-        {% if paginator.previous_page %}
-            <a class="btn prev" href="{{ paginator.previous_page_path | prepend: site.baseurl | replace: '//', '/' }}"><i class="fa fa-angle-left"></i></a>
-        {% else %}
-            <span class="btn disabled"><i class="fa fa-angle-left"></i></span>
-        {% endif %}
-
-        <!-- number links -->
-        {% capture start %}
-            {{ paginator.page | minus: 3 }}
-        {% endcapture %}
-
-        {% for i in (1..paginator.total_pages) limit: 5 offset: start %}
-            {% if i == paginator.page %}
-                <span class="btn disabled">{{ i }}</span>
-            {% elsif i == 1 %}
-                <a class="btn" href="{{ site.baseurl }}/">{{ i }}</a>
-            {% else %}
-                <a class="btn" href="/page/{{ i }}">{{ i }}</a>
-            {% endif %}
-        {% endfor %}
-
-        <!-- next link -->
-        {% if paginator.next_page %}
-            <a class="btn next" href="{{ paginator.next_page_path | prepend: site.baseurl | replace: '//', '/' }}"><i class="fa fa-angle-right"></i></a>
-        {% else %}
-            <span class="btn disabled"><i class="fa fa-angle-right"></i></span>
-        {% endif %}
-
-        <!-- last page link -->
-        {% if paginator.total_pages > 3 %}
-            {% if paginator.page == paginator.total_pages %}
-                <span class="btn disabled"><i class="fa fa-angle-double-right"></i></span>
-            {% else %}
-                <a class="btn" href="{{ site.baseurl | replace: '//', '/' }}/page/{{paginator.total_pages}}"><i class="fa fa-angle-double-right"></i></a>
-            {% endif %}
-        {% endif %}
-    </div>
-{% endif %}
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PS5 Monitor — veille firmware 14.xx</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0e16;--panel:#131925;--line:#273042;--text:#e9edf7;--muted:#a1acc0;--accent:#8ca9ff;--green:#80d8b2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:1000px;margin:auto;padding:30px 18px 48px}header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:750}h1{font-size:clamp(28px,6vw,46px);margin:6px 0;letter-spacing:-1.6px}h2{font-size:19px;margin:28px 0 10px}p{margin:5px 0;color:var(--muted)}button,input,select{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px}button{cursor:pointer}button:hover,button:focus-visible{border-color:var(--accent)}button:disabled{opacity:.55;cursor:wait}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.banner{padding:14px 16px;border:1px solid var(--line);border-radius:12px;margin:20px 0;background:var(--panel)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.stat,.repo{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px}.stat strong{font-size:26px;display:block;letter-spacing:-.7px}.stat small,.meta{color:var(--muted);font-size:12px}.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.toolbar input{flex:1;min-width:160px}.repo{margin:9px 0;overflow-wrap:anywhere}.repohead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.repohead a{font-size:16px;font-weight:650}.tag{border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted);font-size:11px;white-space:nowrap}.tag.hot{color:var(--green)}.repo p{font-size:13px;margin:8px 0}.meta{display:flex;flex-wrap:wrap;gap:12px}.muted{color:var(--muted);font-size:13px}.warn{color:#ffd095}.empty{padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}footer{border-top:1px solid var(--line);margin-top:30px;padding-top:15px;font-size:12px;color:var(--muted)}@media(max-width:480px){main{padding-top:20px}.stat{padding:10px}.stat strong{font-size:21px}.stat small{font-size:11px}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">VEILLE PUBLIQUE · PLAYSTATION 5</div><h1>PS5 Monitor <span style="color:var(--accent)">14.xx</span></h1><p>Suivi des dépôts publics et de leur activité, avec un focus sur la 14.23.</p></div><button id="refresh" type="button">↻ Actualiser</button></header>
+<div class="banner" role="status" aria-live="polite"><strong id="status">Initialisation…</strong><p id="detail">Les données proviennent de l’API publique de GitHub.</p></div>
+<div class="stats"><div class="stat"><strong id="count">—</strong><small>Dépôts disponibles</small></div><div class="stat"><strong id="recent">—</strong><small>Activité sur 7 jours</small></div><div class="stat"><strong id="exact">—</strong><small>Résultats liés à 14.23</small></div></div>
+<h2>Sources suivies</h2><p class="muted">Sélection de dépôts publics : recherche générale, documentation et suivi des versions. Une activité récente ne constitue pas une confirmation de jailbreak.</p>
+<div id="watch"></div>
+<h2>Découverte de dépôts</h2><p class="muted">Recherche GitHub : PS5 et 14.23 / 1423 dans les noms, descriptions et README. Les correspondances peuvent être approximatives ; aucune compatibilité n'est déduite automatiquement.</p>
+<div class="toolbar"><input id="filter" type="search" placeholder="Filtrer les résultats…" aria-label="Filtrer les résultats"><select id="sort" aria-label="Trier les résultats"><option value="pushed">Dernière activité</option><option value="stars">Étoiles</option><option value="name">Nom</option></select></div>
+<div id="discovered"></div>
+<footer>Gratuit · GitHub Pages · sans compte supplémentaire ni clé API. Actualisation toutes les 15 minutes quand l'onglet est visible. Les résultats sont mis en cache dans ce navigateur ; aucune collecte côté serveur. <a href="https://docs.github.com/fr/rest/using-the-rest-api/rate-limits-for-the-rest-api">Limites de l’API GitHub</a>. Veille documentaire uniquement.</footer>
+</main>
+<script>
+'use strict';
+const API='https://api.github.com';
+const WATCH=[
+{full_name:'Redomic/PS5-1422-REHOST',label:'14.22 · recherche système'},
+{full_name:'adri22235/ps5-security-research',label:'14.xx · recherche générale'},
+{full_name:'MewX/ps5-official-firmware-list',label:'Documentation des firmwares'}
+];
+const QUERIES=['PS5 "14.23" in:name,description,readme','PS5 1423 in:name,description,readme'];
+const KEY='ps5-monitor-v1';
+const PERIOD=15*60*1000;
+const $=id=>document.getElementById(id);
+let state={watch:[],found:[],checked:null,errors:[]},busy=false;
+function repoName(s){return typeof s==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(s);}
+function clean(x){if(!x||!repoName(x.full_name))return null;return {full_name:x.full_name,description:typeof x.description==='string'?x.description.slice(0,600):'',pushed_at:x.pushed_at||null,stars:Number(x.stargazers_count)||0,archived:!!x.archived,fork:!!x.fork};}
+function date(s){const t=new Date(s);return s&&Number.isFinite(t.getTime())?t.toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'}):'Non disponible';}
+function el(tag,txt,cls){const node=document.createElement(tag);if(txt!=null)node.textContent=txt;if(cls)node.className=cls;return node;}
+function link(name,caption,suffix){const a=el('a',caption);a.href='https://github.com/'+name+(suffix||'');a.target='_blank';a.rel='noopener noreferrer';return a;}
+function active(x){let t=Date.parse(x.pushed_at);return Number.isFinite(t)&&Date.now()-t<7*86400000;}
+function card(r,label){const box=el('article',null,'repo');const head=el('div',null,'repohead');head.append(link(r.full_name,r.full_name));head.append(el('span',r.archived?'Archivé':label||'Résultat de recherche','tag'+(active(r)&&!r.archived?' hot':'')));box.append(head,el('p',r.description||'Description non disponible.'));const meta=el('div',null,'meta');meta.append(el('span','Dernier push : '+date(r.pushed_at)),el('span','★ '+(r.stars??'—')),link(r.full_name,'Historique','/commits'),link(r.full_name,'Publications','/releases'));box.append(meta);return box;}
+function render(){const all=new Map([...state.watch,...state.found].map(r=>[r.full_name.toLowerCase(),r]));$('count').textContent=all.size;$('recent').textContent=[...all.values()].filter(active).length;$('exact').textContent=state.found.length;$('watch').replaceChildren();for(const spec of WATCH){const item=state.watch.find(r=>r.full_name.toLowerCase()===spec.full_name.toLowerCase());$('watch').append(card(item||{full_name:spec.full_name,description:'En attente de données GitHub.',pushed_at:null},spec.label));}
+const q=$('filter').value.toLowerCase().trim(),sort=$('sort').value;const filtered=state.found.filter(r=>(r.full_name+' '+r.description).toLowerCase().includes(q)).sort((a,b)=>sort==='stars'?b.stars-a.stars:sort==='name'?a.full_name.localeCompare(b.full_name):(Date.parse(b.pushed_at)||0)-(Date.parse(a.pushed_at)||0));$('discovered').replaceChildren(...filtered.map(r=>card(r)));if(!filtered.length)$('discovered').append(el('div',q?'Aucun résultat pour ce filtre.':state.checked?'Aucun dépôt découvert dans les résultats disponibles.':'Recherche en attente…','empty'));}
+async function get(path){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);try{const response=await fetch(API+path,{headers:{Accept:'application/vnd.github+json'},signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status+(response.status===403||response.status===429?' (quota ou limitation GitHub)':''));return await response.json();}finally{clearTimeout(timeout);}}
+function status(){const errors=state.errors||[];$('status').textContent=state.checked?(errors.length?'Actualisation partielle':'Dernière actualisation réussie'):'Données indisponibles';$('detail').textContent=(state.checked?date(state.checked)+' · ':'')+(errors.length?errors.length+' source(s) indisponible(s). Les dernières données conservées peuvent être anciennes. '+errors.join(' ; '):'Données publiques GitHub · aucune validation de compatibilité.');$('detail').className=errors.length?'warn':'';}
+async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;$('status').textContent='Actualisation en cours…';const jobs=[...WATCH.map(s=>({type:'watch',id:s.full_name,path:'/repos/'+s.full_name})),...QUERIES.map((q,i)=>({type:'search',id:String(i),path:'/search/repositories?q='+encodeURIComponent(q)+'&sort=updated&order=desc&per_page=30'}))];const results=await Promise.allSettled(jobs.map(j=>get(j.path)));const watch=new Map(state.watch.map(r=>[r.full_name.toLowerCase(),r]));const searches=[];const errors=[];let success=0;results.forEach((result,i)=>{const j=jobs[i];if(result.status==='rejected'){errors.push((j.type==='watch'?j.id:'Recherche '+(Number(j.id)+1))+': '+result.reason.message);return;}success++;if(j.type==='watch'){const item=clean(result.value);if(item)watch.set(item.full_name.toLowerCase(),item);}else{searches.push(...(Array.isArray(result.value.items)?result.value.items.map(clean).filter(Boolean):[]));if(result.value.incomplete_results)errors.push('Recherche '+(Number(j.id)+1)+' incomplète');}});const found=new Map((errors.length?state.found:[]).map(r=>[r.full_name.toLowerCase(),r]));for(const r of searches)found.set(r.full_name.toLowerCase(),r);state={watch:[...watch.values()],found:[...found.values()],checked:success?new Date().toISOString():state.checked,errors};try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();status();busy=false;$('refresh').disabled=false;}
+try{const cached=JSON.parse(localStorage.getItem(KEY)||'null');if(cached&&Array.isArray(cached.watch)&&Array.isArray(cached.found)){state={watch:cached.watch.map(r=>({...r,stargazers_count:r.stars})).map(clean).filter(Boolean),found:cached.found.map(r=>({...r,stargazers_count:r.stars})).map(clean).filter(Boolean),checked:cached.checked,errors:Array.isArray(cached.errors)?cached.errors:[]};}}catch(e){}
+$('filter').addEventListener('input',render);$('sort').addEventListener('change',render);$('refresh').addEventListener('click',refresh);render();status();if(!state.checked||Date.now()-Date.parse(state.checked)>PERIOD)refresh();
+setInterval(()=>{if(!document.hidden)refresh();},PERIOD);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!state.checked||Date.now()-Date.parse(state.checked)>PERIOD))refresh();});
+</script></body></html>
