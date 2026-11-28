@@ -25,7 +25,7 @@
 <h2>Découverte de dépôts</h2><p class="muted">Veille documentaire GitHub sur les firmwares 14.xx : versions 14.00, 14.10, 14.20, 14.22 et 14.23, ainsi que les mentions générales 14.x / 14.xx. Les sources mentionnant la 14.23 apparaissent en premier. Une correspondance textuelle ne prouve pas une compatibilité.</p>
 <div class="toolbar"><input id="filter" type="search" placeholder="Filtrer les résultats…" aria-label="Filtrer les résultats"><select id="sort" aria-label="Trier les résultats"><option value="priority">14.23 en premier</option><option value="pushed">Dernière activité</option><option value="stars">Étoiles</option><option value="name">Nom</option></select></div>
 <div id="discovered"></div>
-<footer>Gratuit · GitHub Pages · sans compte supplémentaire ni clé API. Actualisation toutes les 15 minutes quand l'onglet est visible. Les résultats documentaires sont dédupliqués par dépôt et conservés dans le cache de ce navigateur entre les actualisations ; aucune collecte côté serveur. Les recherches sont limitées à 50 résultats par requête et ne couvrent que les dépôts indexés. <a href="https://docs.github.com/fr/rest/using-the-rest-api/rate-limits-for-the-rest-api">Limites de l’API GitHub</a>. Veille documentaire uniquement.</footer>
+<footer>Gratuit · GitHub Pages · sans compte supplémentaire ni clé API. Actualisation toutes les 15 minutes quand l'onglet est visible, suspendue en cas de refus GitHub. Les résultats documentaires sont dédupliqués par dépôt et conservés dans le cache de ce navigateur entre les actualisations ; aucune collecte côté serveur. Les recherches sont limitées à 50 résultats par requête et ne couvrent que les dépôts indexés. <a href="https://docs.github.com/fr/rest/using-the-rest-api/rate-limits-for-the-rest-api">Limites de l’API GitHub</a>. Veille documentaire uniquement.</footer>
 </main>
 <script>
 'use strict';
@@ -52,7 +52,7 @@ const QUERIES=[
 const KEY='ps5-monitor-v3';
 const PERIOD=15*60*1000;
 const $=id=>document.getElementById(id);
-let state={watch:[],found:[],checked:null,errors:[],schema:4},busy=false;
+let state={watch:[],found:[],checked:null,errors:[],schema:4,retryAt:0,limitFailures:0,lastAttempt:null},busy=false;
 function repoName(s){return typeof s==='string'&&/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(s);}
 function clean(x){if(!x||!repoName(x.full_name))return null;return {full_name:x.full_name,description:typeof x.description==='string'?x.description.slice(0,600):'',pushed_at:x.pushed_at||null,stars:Number(x.stargazers_count??x.stars)||0,archived:!!x.archived,fork:!!x.fork,matches:Array.isArray(x.matches)?[...new Set(x.matches.filter(v=>QUERIES.some(q=>q.version===v)))]:[],firstSeen:x.firstSeen||null,lastSeen:x.lastSeen||null};}
 function mentions(r){const text=r.full_name+' '+r.description;return [...new Set([...(r.matches||[]),...Array.from(text.matchAll(/\b14[.\-_](\d{2})\b/g),m=>'14.'+m[1])])].sort((a,b)=>b.localeCompare(a));}
@@ -66,11 +66,70 @@ function card(r,label){const box=el('article',null,'repo');const head=el('div',n
 function renderRace(){const root=$('race');root.replaceChildren();const ranked=RACE.map(r=>({...r,score:r.points.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.score-a.score);ranked.forEach((r,i)=>{const box=el('article',null,'race-row'+(i===0?' lead':''));box.append(el('div',String(i+1).padStart(2,'0'),'rank'));const main=el('div');const a=link(r.name,r.title);a.className='race-name';main.append(a,el('div','Firmware étudié : '+r.version,'muted'));const track=el('div',null,'track');track.setAttribute('role','progressbar');track.setAttribute('aria-label','Maturité documentaire de '+r.title);track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(r.score));const fill=el('div',null,'fill');fill.style.width=r.score+'%';track.append(fill);main.append(track,el('p',r.summary,'race-desc'));if(Number.isFinite(r.authorScore)){const report=el('div','Auto-évaluation du projet : '+r.authorScore+'/100 (audit du '+r.authorScoreDate+'). Barème différent, non comparable au score de ce classement.','muted');main.append(report);}main.append(el('div','Version '+r.points[0]+'/25 · Documentation '+r.points[1]+'/25 · Résultats '+r.points[2]+'/25 · Validation indépendante '+r.points[3]+'/25','criteria'));const links=el('div',null,'meta');links.append(link(r.name,'Source : README','/#readme'));if(r.authorScore!==undefined)links.append(link(r.name,'Barème du projet','/blob/master/docs/PROGRESS_AUDIT.md'));const item=state.watch.find(x=>x.full_name.toLowerCase()===r.name.toLowerCase());if(item&&item.pushed_at){links.append(el('span','Dernier push : '+date(item.pushed_at)));if(Date.parse(item.pushed_at)>Date.parse('2026-11-27T23:59:59+01:00'))links.append(el('span','Nouvelle activité à examiner','warn'));}main.append(links);box.append(main);const score=el('div',r.score+'%','race-score');score.append(el('small','maturité'));box.append(score);root.append(box);});}
 function render(){renderRace();const all=new Map([...state.found,...state.watch].map(r=>[r.full_name.toLowerCase(),r]));for(const r of state.found){const k=r.full_name.toLowerCase();const item=all.get(k);all.set(k,{...item,matches:[...new Set([...(item.matches||[]),...(r.matches||[])])]});}$('count').textContent=all.size;$('recent').textContent=[...all.values()].filter(active).length;$('exact').textContent=[...all.values()].filter(preferred).length;$('watch').replaceChildren();for(const spec of [...WATCH].sort((a,b)=>Number(preferred(all.get(b.full_name.toLowerCase())||{full_name:b.full_name,description:''}))-Number(preferred(all.get(a.full_name.toLowerCase())||{full_name:a.full_name,description:''})))){const item=all.get(spec.full_name.toLowerCase());$('watch').append(card(item||{full_name:spec.full_name,description:'En attente de données GitHub.',pushed_at:null},spec.label));}
 const q=$('filter').value.toLowerCase().trim(),sort=$('sort').value;const known=new Set(WATCH.map(r=>r.full_name.toLowerCase()));const filtered=state.found.filter(r=>!known.has(r.full_name.toLowerCase())&&(r.full_name+' '+r.description+' '+mentions(r).join(' ')).toLowerCase().includes(q)).sort((a,b)=>sort==='stars'?b.stars-a.stars:sort==='name'?a.full_name.localeCompare(b.full_name):(sort==='priority'?(Number(preferred(b))-Number(preferred(a))):0)||((Date.parse(b.pushed_at)||0)-(Date.parse(a.pushed_at)||0)));$('discovered').replaceChildren(...filtered.map(r=>card(r)));if(!filtered.length)$('discovered').append(el('div',q?'Aucun résultat pour ce filtre.':state.checked?'Aucun dépôt découvert dans les résultats disponibles.':'Recherche en attente…','empty'));}
-async function get(path){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);try{const response=await fetch(API+path,{headers:{Accept:'application/vnd.github+json'},signal:controller.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status+(response.status===403||response.status===429?' (quota ou limitation GitHub)':''));return await response.json();}finally{clearTimeout(timeout);}}
-function status(){const errors=state.errors||[];$('status').textContent=state.checked?(errors.length?'Actualisation partielle':'Dernière actualisation réussie'):'Données indisponibles';$('detail').textContent=(state.checked?date(state.checked)+' · ':'')+(errors.length?errors.length+' source(s) indisponible(s). Les dernières données conservées peuvent être anciennes. '+errors.join(' ; '):'Données publiques GitHub · aucune validation de compatibilité.');$('detail').className=errors.length?'warn':'';}
-async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;$('status').textContent='Actualisation en cours…';const jobs=[...WATCH.map(s=>({type:'watch',id:s.full_name,path:'/repos/'+s.full_name})),...QUERIES.map((q,i)=>({type:'search',id:String(i),version:q.version,path:'/search/repositories?q='+encodeURIComponent(q.q)+'&sort=updated&order=desc&per_page=50'}))];const results=await Promise.allSettled(jobs.map(j=>get(j.path)));const watch=new Map(state.watch.map(r=>[r.full_name.toLowerCase(),r]));const now=new Date().toISOString();const found=new Map(state.found.map(r=>[r.full_name.toLowerCase(),r]));const errors=[];let success=0;results.forEach((result,i)=>{const j=jobs[i];if(result.status==='rejected'){errors.push((j.type==='watch'?j.id:'Recherche '+(Number(j.id)+1))+': '+result.reason.message);return;}success++;if(j.type==='watch'){const item=clean(result.value);if(item)watch.set(item.full_name.toLowerCase(),item);}else{for(const item of (Array.isArray(result.value.items)?result.value.items.map(clean).filter(Boolean):[])){const k=item.full_name.toLowerCase();found.set(k,combine(found.get(k),item,j.version,now));}if(result.value.total_count>50)errors.push('Recherche '+j.version+' : seuls les 50 premiers résultats sont affichés');if(result.value.incomplete_results)errors.push('Recherche '+(Number(j.id)+1)+' incomplète');}});state={watch:[...watch.values()],found:[...found.values()],checked:success?now:state.checked,errors,schema:4};try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}render();status();busy=false;$('refresh').disabled=false;}
-try{const cached=JSON.parse(localStorage.getItem(KEY)||'null');if(cached&&Array.isArray(cached.watch)&&Array.isArray(cached.found)){state={watch:cached.watch.map(r=>({...r,stargazers_count:r.stars})).map(clean).filter(Boolean),found:cached.found.map(r=>({...r,stargazers_count:r.stars})).map(clean).filter(Boolean),checked:cached.schema===4?cached.checked:null,errors:Array.isArray(cached.errors)?cached.errors:[],schema:4};}}catch(e){}
-$('filter').addEventListener('input',render);$('sort').addEventListener('change',render);$('refresh').addEventListener('click',refresh);render();status();if(!state.checked||Date.now()-Date.parse(state.checked)>PERIOD)refresh();
+async function get(path){
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(API+path,{headers:{Accept:'application/vnd.github+json'},signal:controller.signal,cache:'no-store'});
+  if(!response.ok){
+   const e=new Error('HTTP '+response.status);
+   if(response.status===403||response.status===429){
+    e.pause=true;
+    const retry=response.headers.get('retry-after'),remaining=response.headers.get('x-ratelimit-remaining'),reset=response.headers.get('x-ratelimit-reset');
+    const retryTime=retry&&Number.isFinite(Number(retry))?Date.now()+Number(retry)*1000:(retry?Date.parse(retry):0);
+    const resetTime=remaining==='0'&&reset?Number(reset)*1000:0;
+    e.retryAt=Math.max(Number.isFinite(retryTime)?retryTime:0,Number.isFinite(resetTime)?resetTime:0);
+    e.message='HTTP '+response.status+' : accès refusé ou limite GitHub';
+   }
+   throw e;
+  }
+  return await response.json();
+ }finally{clearTimeout(timeout);}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+function status(){
+ const errors=state.errors||[],paused=state.retryAt>Date.now(),manualOnly=state.limitFailures>=4;
+ $('status').textContent=paused?'GitHub : actualisation en pause':manualOnly?'GitHub : reprise manuelle nécessaire':state.checked?(errors.length?'Actualisation partielle':'Dernière actualisation réussie'):'Données indisponibles';
+ const parts=[];
+ if(state.checked)parts.push('Dernières données reçues : '+date(state.checked));
+ if(paused)parts.push('Nouvelle tentative possible après '+date(state.retryAt)+'. Aucun appel avant cette heure.');
+ if(manualOnly)parts.push('Après plusieurs refus, la reprise automatique est suspendue.');
+ if(errors.length){parts.push(errors.slice(0,3).join(' ; '));if(errors.length>3)parts.push((errors.length-3)+' autre(s) avertissement(s).');}
+ if(paused||errors.length)parts.push('Les données précédemment enregistrées restent visibles.');
+ if(!parts.length)parts.push('Données publiques GitHub · aucune validation de compatibilité.');
+ $('detail').textContent=parts.join(' · ');$('detail').className=paused||errors.length||manualOnly?'warn':'';
+ $('refresh').disabled=busy||paused;
+ $('refresh').textContent=paused?'Actualisation en pause':'↻ Actualiser';
+}
+async function refresh(manual=false){
+ if(busy||state.retryAt>Date.now()||(!manual&&state.limitFailures>=4)){status();return;}
+ busy=true;status();$('status').textContent='Actualisation en cours…';
+ const jobs=[...WATCH.map(s=>({type:'watch',id:s.full_name,path:'/repos/'+s.full_name})),...QUERIES.map((q,i)=>({type:'search',id:String(i),version:q.version,path:'/search/repositories?q='+encodeURIComponent(q.q)+'&sort=updated&order=desc&per_page=50'}))];
+ const watch=new Map(state.watch.map(r=>[r.full_name.toLowerCase(),r]));
+ const now=new Date().toISOString(),found=new Map(state.found.map(r=>[r.full_name.toLowerCase(),r])),errors=[];
+ let success=0,limited=false,retryAt=0,limitFailures=state.limitFailures||0;
+ try{
+  for(let i=0;i<jobs.length;i++){
+   const j=jobs[i];
+   try{
+    const value=await get(j.path);success++;
+    if(j.type==='watch'){const item=clean(value);if(item)watch.set(item.full_name.toLowerCase(),item);}
+    else{
+     for(const item of (Array.isArray(value.items)?value.items.map(clean).filter(Boolean):[])){const k=item.full_name.toLowerCase();found.set(k,combine(found.get(k),item,j.version,now));}
+     if(value.total_count>50)errors.push('Recherche '+j.version+' : seuls les 50 premiers résultats sont affichés');
+     if(value.incomplete_results)errors.push('Recherche '+j.version+' incomplète');
+    }
+   }catch(e){
+    errors.push((j.type==='watch'?j.id:'Recherche '+j.version)+': '+e.message);
+    if(e.pause){limited=true;limitFailures++;const fallback=Date.now()+Math.min(120,15*Math.pow(2,Math.min(limitFailures-1,3)))*60000;retryAt=Math.max(fallback,e.retryAt||0);if(i+1<jobs.length)errors.push((jobs.length-i-1)+' requête(s) non envoyée(s) pour respecter la limite GitHub.');break;}
+   }
+  }
+  state={watch:[...watch.values()],found:[...found.values()],checked:success?now:state.checked,errors,schema:4,retryAt,limitFailures:limited?limitFailures:0,lastAttempt:now};
+  save();render();
+ }finally{busy=false;status();}
+}
+try{const cached=JSON.parse(localStorage.getItem(KEY)||'null');if(cached&&Array.isArray(cached.watch)&&Array.isArray(cached.found)){state={watch:cached.watch.map(r=>({...r,stargazers_count:r.stars})).map(clean).filter(Boolean),found:cached.found.map(r=>({...r,stargazers_count:r.stars})).map(clean).filter(Boolean),checked:cached.schema===4?cached.checked:null,errors:Array.isArray(cached.errors)?cached.errors:[],schema:4,retryAt:Number(cached.retryAt)||0,limitFailures:Math.max(0,Number(cached.limitFailures)||0),lastAttempt:cached.lastAttempt||null};}}catch(e){}
+$('filter').addEventListener('input',render);$('sort').addEventListener('change',render);$('refresh').addEventListener('click',()=>refresh(true));render();status();if(!state.checked||Date.now()-Date.parse(state.checked)>PERIOD)refresh();
 setInterval(()=>{if(!document.hidden)refresh();},PERIOD);
+setInterval(()=>{if(!busy&&!document.hidden)status();},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!state.checked||Date.now()-Date.parse(state.checked)>PERIOD))refresh();});
 </script></body></html>
